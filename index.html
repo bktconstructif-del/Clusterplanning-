@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clusterplanning Constructif</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#ee7203">
+<link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Clusters">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+/* VOICE: nuchter werkbord van een uitvoerder, snel scanbaar op de bouwplaats
+   IDEA: het planbord in de bouwkeet: clusterkaarten, balkplanning, afvinklijsten
+   PICTURE: de clusterkaarten met voortgangsbalk en statuslabel zijn het beeld
+   COLOUR and TYPE: wit, antraciet, Constructif-oranje als accent; Barlow / Barlow Condensed
+   LAYOUT: oranje kopbalk met tabs, daaronder kaarten/tabellen in één kolom tot 1240px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141312);--soft:light-dark(#f5f3f0,#1d1b19);--ink:light-dark(#1c1b1a,#f1eee9);--mut:light-dark(#6b6660,#a59f97);--line:light-dark(#e3dfd9,#35312c);--or:#ee7203;--ord:light-dark(#c95f00,#ff9a3d);--ok:light-dark(#23804d,#4cc483);--bad:light-dark(#cc2f20,#ff6b5b);--warn:light-dark(#a66f00,#e8b23c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(30px,4vw,44px)}h2{font-size:26px;margin-bottom:12px}h3{font-size:20px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+header{background:var(--or);color:#fff}
+.hd{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding-top:14px;padding-bottom:0}
+.logo{font:700 24px "Barlow Condensed",sans-serif;letter-spacing:.5px;margin-right:auto}
+.logo small{font:500 15px Barlow,sans-serif;opacity:.9;margin-left:8px}
+nav{display:flex;gap:4px;overflow-x:auto;width:100%;margin-top:8px}
+nav a{color:#fff;text-decoration:none;padding:10px 16px;border-radius:8px 8px 0 0;font-weight:600;white-space:nowrap;flex:none}
+nav a.on{background:var(--bg);color:var(--ink)}
+.badge{display:inline-block;background:#fff;color:var(--bad);border-radius:20px;padding:0 8px;font-size:13px;font-weight:700;margin-left:6px}
+nav a.on .badge{background:var(--bad);color:#fff}
+.band{padding:clamp(20px,3vw,40px) 0}
+.tt{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.btn{font:600 16px Barlow,sans-serif;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.btn:hover{border-color:var(--or)}.btn.pri{background:var(--or);border-color:var(--or);color:#fff}
+.btn.sm{min-height:36px;padding:4px 12px;font-size:15px}.btn.del{color:var(--bad)}
+:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+input,select,textarea{font:16px Barlow,sans-serif;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
+textarea{min-height:110px;resize:vertical}
+label{display:block;font-size:14px;color:var(--mut);font-weight:500}
+label>input,label>select,label>textarea{margin-top:4px}
+.alarm{background:light-dark(#fdeceb,#3a1714);border-left:6px solid var(--bad);padding:14px 16px;border-radius:8px;margin-bottom:12px}
+.alarm b{color:var(--bad)}
+.note{background:var(--soft);border-radius:8px;padding:12px 16px;color:var(--mut);font-size:15px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:16px}
+.card{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:18px;cursor:pointer;display:flex;flex-direction:column;gap:10px;text-align:left;font:inherit;color:inherit}
+.card:hover{border-color:var(--or)}.bk{background:var(--soft);border-radius:10px;padding:14px 16px;margin-bottom:10px}.card[hidden],[hidden]{display:none!important}
+.card .nr{font:700 34px/1 "Barlow Condensed",sans-serif}
+.card .pl{font-size:18px;font-weight:600}
+.meta{color:var(--mut);font-size:15px}
+.bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--or)}
+.bar.ok i{background:var(--ok)}
+.chip{display:inline-block;font-size:13px;font-weight:700;padding:2px 10px;border-radius:20px;white-space:nowrap;border:1.5px solid currentColor}
+.c-klaar{color:var(--ok)}.c-achter{color:var(--bad)}.c-risico{color:var(--warn)}.c-bezig{color:var(--ord)}.c-gepland{color:var(--mut)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sp{justify-content:space-between}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:18px 0}
+.kpi div{background:var(--soft);border-radius:10px;padding:12px 14px}
+.kpi b{display:block;font:700 30px/1.1 "Barlow Condensed",sans-serif}
+.kpi span{color:var(--mut);font-size:14px}
+section.blk{border-top:1px solid var(--line);padding:22px 0}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:14px;color:var(--mut);font-weight:600}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
+.mini{display:flex;gap:6px;flex-wrap:wrap}.mini span{font-size:13px;background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:1px 7px;white-space:nowrap}
+.feed{list-style:none;padding:0;margin:0}.feed li{padding:9px 0;border-bottom:1px solid var(--line);display:flex;gap:10px;justify-content:space-between}
+.feed li.new{font-weight:600}.feed time{color:var(--mut);white-space:nowrap;font-size:14px}
+.two{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:28px}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+.scroll{overflow-x:auto}
+.gantt{min-width:780px;display:grid;grid-template-columns:200px minmax(0,1fr)}
+.gantt .lab{padding:8px 8px 8px 0;border-bottom:1px solid var(--line);font-size:15px;display:flex;align-items:center;gap:6px}
+.gantt .lab.sub{padding-left:22px;color:var(--mut);font-size:14px}
+.gantt .tr{position:relative;border-bottom:1px solid var(--line);min-height:44px;background-image:repeating-linear-gradient(90deg,transparent 0,transparent calc(100%/12 - 1px),var(--line) calc(100%/12 - 1px),var(--line) calc(100%/12))}
+.gantt .wk{display:grid;grid-template-columns:repeat(12,1fr);font-size:13px;color:var(--mut);border-bottom:1px solid var(--line)}
+.gantt .wk span{padding:6px 4px}
+.gb{position:absolute;top:9px;bottom:9px;border-radius:6px;background:var(--or);color:#fff;font-size:13px;font-weight:600;padding:2px 8px;overflow:hidden;white-space:nowrap}
+.gb.s{top:13px;bottom:13px;background:light-dark(#f7b878,#8a4a12);color:var(--ink);padding:0 6px;font-size:12px;line-height:18px}
+.gb.achter{background:var(--bad)}.gb.klaar{background:var(--ok)}
+.gb i{position:absolute;left:0;top:0;bottom:0;background:rgba(0,0,0,.22)}.gb em{position:relative;font-style:normal}
+.now{position:absolute;top:0;bottom:0;width:2px;background:var(--bad);z-index:2}
+.tog{background:none;border:0;color:inherit;cursor:pointer;font:inherit;padding:4px;min-width:28px;min-height:32px}
+.vt td,.vt th{font-size:14px;min-width:96px}.vt td:first-child{min-width:150px;font-weight:600}
+.vt .ent{display:block;background:light-dark(#fde6cf,#4a2a0e);border-radius:5px;padding:2px 6px;margin:2px 0;font-size:13px}
+.vt th.td{color:var(--or)}
+.ovl{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;justify-content:center;align-items:flex-start;padding:4vh 12px;overflow-y:auto}
+.mod{background:var(--bg);border-radius:14px;padding:22px;max-width:680px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.steps{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:6px;margin:8px 0 16px}
+.steps label{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:16px;background:var(--soft);border-radius:8px;padding:8px 10px;min-height:44px;cursor:pointer}
+.steps input{width:22px;height:22px;min-height:0;accent-color:var(--or);flex:none}
+.steps small{color:var(--ok);margin-left:auto;font-size:13px}
+.chk{display:flex;gap:14px;flex-wrap:wrap}.chk label{display:flex;gap:6px;align-items:center;color:var(--ink);font-size:16px}
+.chk input{width:20px;height:20px;min-height:0;accent-color:var(--or)}
+details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:30}
+#toast.show{opacity:1}
+footer{color:var(--mut);font-size:14px;padding:20px 0 40px}
+.empty{text-align:center;padding:40px 16px;background:var(--soft);border-radius:12px}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mut);font-size:13px}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head><body>
+<header><div class="wrap hd"><div class="logo">CONSTRUCTIF<small>Clusterplanning uitvoering</small></div><nav id="nav"></nav></div></header>
+<main id="app"></main>
+<div id="toast" role="status"></div>
+<script>
+{
+const $=s=>document.querySelector(s), app=$('#app');
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DEF={Badkamer:['Sloop','Leidingwerk','Elektra','Stucwerk','Tegelwerk','Montage sanitair','Schoonmaak'],Keuken:['Sloop','Leidingwerk','Elektra','Stucwerk','Plaatsen keuken','Tegelwerk','Schoonmaak'],Toilet:['Sloop','Leidingwerk','Tegelwerk','Montage sanitair','Schoonmaak']};
+const VAK=['Voorman','Sloper','Installateur','Loodgieter','Elektricien','Timmerman','Stukadoor','Tegelzetter','Keukenmonteur','Isoleerder','Voeger','Zinkwerker','Kitter','Schoonmaker'];
+const LBL={klaar:'Opgeleverd',achter:'Achter',risico:'Loopt risico',bezig:'Bezig',gepland:'Gepland'};
+let q='',db=null,C={},O={},openO=null,mode='laden',openW=null,newOpen=false,weekOff=0,vakOff=0,vakF='',exp=new Set(),pendR=false;
+const iso=d=>{const z=new Date(d);z.setMinutes(z.getMinutes()-z.getTimezoneOffset());return z.toISOString().slice(0,10)};
+const today=()=>iso(new Date());
+const fmt=s=>s?s.slice(8,10)+'-'+s.slice(5,7):'–';
+const dd=(a,b)=>Math.round((new Date(b+'T12:00')-new Date(a+'T12:00'))/864e5);
+const uid=()=>Math.random().toString(36).slice(2,9);
+const monday=d=>{const m=new Date(d);m.setHours(12);m.setDate(m.getDate()-((m.getDay()+6)%7));return m};
+const wkNr=d=>{const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));const n=t.getUTCDay()||7;t.setUTCDate(t.getUTCDate()+4-n);return Math.ceil(((t-new Date(Date.UTC(t.getUTCFullYear(),0,1)))/864e5+1)/7)};
+const DAG=['zo','ma','di','wo','do','vr','za'];
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),2600)}
+const sorted=()=>Object.values(C).sort((a,b)=>String(a.nr).localeCompare(String(b.nr),'nl',{numeric:true}));
+const rooms=c=>c.ruimtes||DEF;
+function stepsOf(c,w){let t=0,d=0;(w.ruimtes||[]).forEach(r=>(rooms(c)[r]||[]).forEach(s=>{t++;if(w.done&&w.done[r+'|'+s])d++}));return{t,d,p:t?Math.round(d/t*100):0}}
+function roomPct(c,w,r){const st=rooms(c)[r]||[];const d=st.filter(s=>w.done&&w.done[r+'|'+s]).length;return st.length?Math.round(d/st.length*100):0}
+function wStatus(c,w){const s=stepsOf(c,w),T=today();if(s.t&&s.p===100)return'klaar';if(w.eind&&T>w.eind)return'achter';if(!w.start||T<w.start)return'gepland';if(w.eind){const e=(dd(w.start,T)+1)/(dd(w.start,w.eind)+1);if(e-s.p/100>.3)return'risico'}return'bezig'}
+function cStats(c){const ws=c.woningen||[];let t=0,d=0,ach=0,kl=0,ris=0;ws.forEach(w=>{const s=stepsOf(c,w);t+=s.t;d+=s.d;const st=wStatus(c,w);if(st=='achter')ach++;if(st=='klaar')kl++;if(st=='risico')ris++});return{n:ws.length,p:t?Math.round(d/t*100):0,ach,kl,ris}}
+function cStatus(c,s){if(s.n&&s.kl==s.n)return'klaar';if(s.ach)return'achter';if(s.ris)return'risico';if(!c.start||today()<c.start)return'gepland';return'bezig'}
+function active(c){const T=today();return !!c.start&&c.start<=T&&(!c.eind||T<=c.eind)&&cStats(c).kl<(c.woningen||[]).length}
+function need1515(c){const n=new Date(),g=n.getDay();if(!g||g==6||n.getHours()*60+n.getMinutes()<915||!active(c))return false;return !(c.meldingen||[]).some(m=>m.datum==today())}
+const chip=(s,w)=>`<span class="chip c-${s}">${w&&s=='klaar'?'Gereed':LBL[s]}</span>`;
+const bar=p=>`<div class="bar${p==100?' ok':''}"><i style="width:${p}%"></i></div>`;
+let seen=0;try{seen=+localStorage.getItem('cp-seen')||0}catch(e){}
+
+/* opslaan */
+const busy={},again={};
+async function save(id){if(busy[id]){again[id]=1;return}busy[id]=1;try{if(db){if(C[id])await db.doc('clusters/'+id).set(JSON.parse(JSON.stringify(C[id])));else await db.doc('clusters/'+id).delete()}else persist()}catch(e){toast('Opslaan mislukt'+(e&&e.code?' ('+e.code+')':''))}busy[id]=0;if(again[id]){again[id]=0;save(id)}}
+async function saveO(id){try{if(db){if(O[id])await db.doc('onderaannemers/'+id).set(JSON.parse(JSON.stringify(O[id])));else await db.doc('onderaannemers/'+id).delete()}else persist()}catch(e){toast('Opslaan mislukt'+(e&&e.code?' ('+e.code+')':''))}}
+const ondN=id=>O[id]?O[id].naam:'';
+const typing=()=>{const a=document.activeElement;return a&&app.contains(a)&&(a.tagName=='TEXTAREA'||a.tagName=='SELECT'||(a.tagName=='INPUT'&&!['checkbox','radio','file'].includes(a.type)))};
+function req(){if(typing())pendR=true;else render()}
+document.addEventListener('focusout',()=>{if(pendR)setTimeout(()=>{if(pendR&&!typing()){pendR=false;render()}},300)});
+
+/* views */
+function nav(v){const al=Object.values(C).filter(need1515).length;const t=[['overzicht','Overzicht'],['planning','Weekplanning'],['vakmannen','Vakmannen'],['onderaannemers','Onderaannemers']];
+$('#nav').innerHTML=t.map(([k,l])=>`<a href="#${k}" class="${v==k?'on':''}">${l}${k=='overzicht'&&al?`<span class="badge" title="Geen 15:15-melding">${al}</span>`:''}</a>`).join('')+(v.startsWith('cluster-')&&C[v.slice(8)]?`<a href="#${esc(v)}" class="on">Cluster ${esc(C[v.slice(8)].nr)}</a>`:'')}
+function vOverzicht(){const cs=sorted(),al=cs.filter(need1515);
+let h=`<div class="wrap band"><div class="tt"><div class="row" style="gap:16px"><h1>Clusteroverzicht</h1>${cs.length?`<input type="search" id="zoek" placeholder="Zoek op clusternummer…" aria-label="Zoek op clusternummer" value="${esc(q)}" style="width:min(100%,280px)" autocomplete="off">`:''}</div><button class="btn pri" data-act="newc">+ Nieuw cluster</button></div>`;
+al.forEach(c=>h+=`<div class="alarm"><b>Geen 15:15-melding</b> van ${esc(c.voorman||'de voorman')} voor cluster ${esc(c.nr)} ${esc(c.plaats)}. <a href="#cluster-${esc(c.id)}">Melding registreren</a></div>`);
+const ach=[];cs.forEach(c=>(c.woningen||[]).forEach(w=>{if(wStatus(c,w)=='achter')ach.push([c,w])}));
+if(ach.length)h+=`<div class="alarm" style="border-color:var(--warn)"><b style="color:var(--warn)">${ach.length} woning${ach.length>1?'en lopen':' loopt'} achter op planning:</b> ${ach.slice(0,6).map(([c,w])=>`<a href="#cluster-${esc(c.id)}">${esc(c.nr)} · ${esc(w.adres)}</a>`).join(', ')}${ach.length>6?' …':''}</div>`;
+if(!cs.length)h+=`<div class="empty">${mode=='laden'?'<p>Clusters laden…</p>':`<h2>Nog geen clusters</h2><p class="meta">Maak je eerste cluster aan, of zet onderaan een back-up terug (bijvoorbeeld vanuit OneDrive).</p><button class="btn pri" data-act="newc">+ Nieuw cluster</button>`}</div>`;
+else{h+=`<div class="two"><div class="cards">`+cs.map(c=>{const s=cStats(c),st=cStatus(c,s);const sk=[c.nr,c.plaats,...(c.woningen||[]).map(w=>w.adres)].join(' ').toLowerCase();return`<button class="card" data-go="cluster-${esc(c.id)}" data-s="${esc(sk)}" data-nr="${esc(String(c.nr).toLowerCase())}"${match(c.nr,sk)?'':' hidden'}><div class="row sp"><span class="nr">${esc(c.nr)}</span>${chip(st)}</div><div class="pl">${esc(c.plaats||'Plaats onbekend')}</div><div class="meta">${esc(c.project||'')}${c.project?'<br>':''}Voorman: <b>${esc(c.voorman||'–')}</b><br>${fmt(c.start)} t/m ${fmt(c.eind)} · ${s.kl}/${s.n} woningen gereed</div>${bar(s.p)}<div class="row sp meta"><span>${s.p}% gereed</span>${need1515(c)?'<b style="color:var(--bad)">15:15 ontbreekt</b>':''}</div></button>`}).join('')+`<p id="geen" class="note" style="grid-column:1/-1"${cs.some(c=>match(c.nr,[c.nr,c.plaats,...(c.woningen||[]).map(w=>w.adres)].join(' ').toLowerCase()))?' hidden':''}>Geen cluster gevonden voor deze zoekopdracht.</p></div>`;
+const fd=[];cs.forEach(c=>(c.gereed||[]).forEach(g=>fd.push({...g,nr:c.nr,id:c.id})));fd.sort((a,b)=>b.t-a.t);const nw=fd.filter(g=>g.t>seen).length;
+h+=`<aside><div class="row sp"><h2>Gereedmeldingen${nw?` <span class="chip c-bezig">${nw} nieuw</span>`:''}</h2>${nw?'<button class="btn sm" data-act="seen">Gezien</button>':''}</div>${fd.length?`<ul class="feed">${fd.slice(0,12).map(g=>`<li class="${g.t>seen?'new':''}"><span>${esc(g.nr)} · ${esc(g.adres)}<br><span class="meta">${esc(g.ond)} gereed</span></span><time>${new Date(g.t).toLocaleString('nl-NL',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</time></li>`).join('')}</ul>`:'<p class="note">Zodra er een onderdeel wordt afgevinkt, verschijnt het hier.</p>'}</aside></div>`}
+return h+'</div>'}
+function match(nr,sk){const t=q.trim().toLowerCase();if(!t)return true;return String(nr).toLowerCase().includes(t)||sk.includes(t)}
+function filterCards(){let n=0;document.querySelectorAll('.card[data-s]').forEach(el=>{const ok=match(el.dataset.nr,el.dataset.s);el.hidden=!ok;if(ok)n++});const g=$('#geen');if(g)g.hidden=n>0;return n}
+const TE=new TextEncoder(),TD=new TextDecoder();
+function b64(buf){const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)}
+const ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function deriveKey(pw,salt){const k=await crypto.subtle.importKey('raw',TE.encode(pw),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:250000,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function encWith(key,salt,obj){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,TE.encode(JSON.stringify(obj)));return{salt:b64(salt),iv:b64(iv),ct:b64(ct)}}
+async function decWith(key,o){return JSON.parse(TD.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(o.iv)},key,ub(o.ct))))}
+let KEY=null,SALT=null,locked=true,lockErr='',busyLock=false,chpw=false,bkNeedPw=null,hiddenAt=0;
+const hasEnc=()=>{try{return !!localStorage.getItem('cp-enc')}catch(e){return false}};
+let pt=null;function persist(){clearTimeout(pt);pt=setTimeout(persistNow,250)}
+async function persistNow(){if(!KEY)return;try{localStorage.setItem('cp-enc',JSON.stringify(await encWith(KEY,SALT,{C,O})))}catch(e){toast('Opslaan op dit toestel mislukt')}}
+function lock(){if(KEY)persistNow();KEY=null;C={};O={};locked=true;openW=null;openO=null;newOpen=false;pendingRestore=null;chpw=false;bkNeedPw=null;lockErr='';render()}
+function vLock(){const e=hasEnc();return`<div class="wrap band" style="max-width:460px"><h1 style="margin-bottom:8px">${e?'Ontgrendelen':'Wachtwoord instellen'}</h1>
+${e?`<p class="meta">Voer je wachtwoord in om de clusterplanning te openen.</p><form data-form="unlock" class="grid" style="grid-template-columns:1fr"><label>Wachtwoord<input type="password" name="pw" autocomplete="current-password" required autofocus></label><button class="btn pri" ${busyLock?'disabled':''}>${busyLock?'Bezig…':'Openen'}</button></form>
+<details style="margin-top:24px"><summary>Wachtwoord vergeten?</summary><p class="meta">Zonder wachtwoord zijn de gegevens op dit toestel niet te openen. Je kunt alles wissen en opnieuw beginnen; zet daarna een back-up terug waarvan je het wachtwoord nog weet.</p><button class="btn del sm" data-act="wipe">Alles op dit toestel wissen</button></details>`
+:`<p class="meta">Je gegevens worden met dit wachtwoord versleuteld op dit toestel opgeslagen, en ook je back-ups. Kies minimaal 6 tekens. <b>Vergeet je het wachtwoord, dan zijn de gegevens niet terug te halen.</b></p><form data-form="setpw" class="grid" style="grid-template-columns:1fr"><label>Nieuw wachtwoord<input type="password" name="pw1" minlength="6" autocomplete="new-password" required autofocus></label><label>Herhaal wachtwoord<input type="password" name="pw2" minlength="6" autocomplete="new-password" required></label><button class="btn pri" ${busyLock?'disabled':''}>${busyLock?'Bezig…':'Instellen en openen'}</button></form>`}
+${lockErr?`<p class="alarm" style="margin-top:14px"><b>${esc(lockErr)}</b></p>`:''}</div>`}
+function mChpw(){return`<div class="ovl" data-act="closec"><div class="mod" role="dialog" aria-label="Wachtwoord wijzigen"><h2>Wachtwoord wijzigen</h2><form data-form="chpw" class="grid" style="grid-template-columns:1fr"><label>Huidig wachtwoord<input type="password" name="old" autocomplete="current-password" required></label><label>Nieuw wachtwoord<input type="password" name="pw1" minlength="6" autocomplete="new-password" required></label><label>Herhaal nieuw wachtwoord<input type="password" name="pw2" minlength="6" autocomplete="new-password" required></label>${lockErr?`<p class="alarm"><b>${esc(lockErr)}</b></p>`:''}<p class="meta">Back-ups die je eerder maakte, open je daarna nog steeds met het oude wachtwoord.</p><div class="row sp"><button type="button" class="btn" data-act="closec">Annuleren</button><button class="btn pri">Wijzigen</button></div></form></div></div>`}
+function mBkPw(){return`<div class="ovl" data-act="closeb"><div class="mod" role="dialog" aria-label="Wachtwoord back-up"><h2>Wachtwoord van de back-up</h2><p class="meta">Deze back-up is met een ander wachtwoord gemaakt. Voer dat wachtwoord in.</p><form data-form="bkpw" class="grid" style="grid-template-columns:1fr"><label>Wachtwoord back-up<input type="password" name="pw" required></label>${lockErr?`<p class="alarm"><b>${esc(lockErr)}</b></p>`:''}<div class="row sp"><button type="button" class="btn" data-act="closeb">Annuleren</button><button class="btn pri">Openen</button></div></form></div></div>`}
+function lastBk(){let t=0;try{t=+localStorage.getItem('cp-lastbk')||0}catch(e){}if(!t)return'Nog geen back-up gemaakt op dit toestel.';const d=Math.floor((Date.now()-t)/864e5);return'Laatste back-up: '+new Date(t).toLocaleDateString('nl-NL')+(d>=7?' – tijd voor een nieuwe back-up':'')}
+async function backup(){const data={app:'clusterplanning',versie:2,datum:today(),enc:await encWith(KEY,SALT,{clusters:C,onderaannemers:O})};const name='clusterplanning-backup-'+today()+'.json';const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
+let done=false;try{const f=new File([blob],name,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});done=true}}catch(e){if(e&&e.name=='AbortError')return}
+if(!done){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+try{localStorage.setItem('cp-lastbk',Date.now())}catch(e){}render();toast('Back-up gemaakt: '+name)}
+let pendingRestore=null;
+function restore(f){const rd=new FileReader();rd.onload=async()=>{let d;try{d=JSON.parse(rd.result);if(d.app!='clusterplanning')throw 0}catch(e){toast('Dit is geen geldig back-upbestand');return}
+if(d.enc){if(d.enc.salt===b64(SALT)){try{const x=await decWith(KEY,d.enc);pendingRestore={datum:d.datum,clusters:x.clusters||{},onderaannemers:x.onderaannemers||{}};render();return}catch(e){}}lockErr='';bkNeedPw=d;render();return}
+if(typeof d.clusters!='object'){toast('Dit is geen geldig back-upbestand');return}pendingRestore=d;render()};rd.readAsText(f)}
+function mRestore(d){const n=Object.keys(d.clusters).length,w=Object.values(d.clusters).reduce((a,c)=>a+(c.woningen||[]).length,0);return`<div class="ovl" data-act="closer"><div class="mod" role="dialog" aria-label="Back-up terugzetten"><h2>Back-up terugzetten?</h2><p>Back-up van <b>${esc(d.datum||'onbekende datum')}</b> met ${n} clusters en ${w} woningen.</p><p class="meta">Alle gegevens die nu in de app staan worden vervangen door deze back-up.</p><div class="row sp"><button class="btn" data-act="closer">Annuleren</button><button class="btn pri" data-act="dorestore">Terugzetten</button></div></div></div>`}
+function vPlanning(){const m=monday(new Date());m.setDate(m.getDate()+weekOff*7-14);const D=84,ws=iso(m);
+const wk=[...Array(12)].map((_,i)=>{const d=new Date(m);d.setDate(d.getDate()+i*7);return d});
+const pos=(a,b)=>{if(!a)return null;const L=Math.max(0,dd(ws,a)),R=Math.min(D,dd(ws,b||a)+1);if(R<=L)return null;return`left:${L/D*100}%;width:${(R-L)/D*100}%`};
+const tl=dd(ws,today())/D*100,now=tl>=0&&tl<=100?`<div class="now" style="left:${tl}%"></div>`:'';
+let h=`<div class="wrap band"><div class="tt"><h1>Weekplanning</h1><div class="row"><button class="btn sm" data-act="wk" data-d="-4">← Eerder</button><button class="btn sm" data-act="wk" data-d="0">Vandaag</button><button class="btn sm" data-act="wk" data-d="4">Later →</button></div></div>
+<p class="meta">Klik op ▸ om de woningen van een cluster te tonen. De rode lijn is vandaag; de donkere vulling in een balk is de voortgang.</p><div class="scroll"><div class="gantt"><div class="lab"></div><div class="wk">${wk.map(d=>`<span>wk ${wkNr(d)}<br>${d.getDate()}-${d.getMonth()+1}</span>`).join('')}</div>`;
+const cs=sorted();if(!cs.length)h+=`<div class="lab">Nog geen clusters</div><div class="tr"></div>`;
+cs.forEach(c=>{const s=cStats(c),st=cStatus(c,s),p=pos(c.start,c.eind),o=exp.has(c.id);
+h+=`<div class="lab"><button class="tog" data-act="exp" data-id="${esc(c.id)}" aria-label="Woningen tonen">${o?'▾':'▸'}</button><a href="#cluster-${esc(c.id)}"><b>${esc(c.nr)}</b> ${esc(c.plaats)}</a></div><div class="tr">${now}${p?`<div class="gb ${st}" style="${p}" title="${esc(c.nr)} ${fmt(c.start)} – ${fmt(c.eind)}"><i style="width:${s.p}%"></i><em>${esc(c.voorman||'')} · ${s.p}%</em></div>`:''}</div>`;
+if(o)(c.woningen||[]).slice().sort((a,b)=>(a.start||'z').localeCompare(b.start||'z')).forEach(w=>{const q=pos(w.start,w.eind),ws2=wStatus(c,w),sp=stepsOf(c,w).p;h+=`<div class="lab sub">${esc(w.adres)}</div><div class="tr">${now}${q?`<div class="gb s ${ws2=='achter'?'achter':ws2=='klaar'?'klaar':''}" style="${q}"><em>${sp}%</em></div>`:''}</div>`})});
+return h+'</div></div></div>'}
+function allVak(){const r=[];sorted().forEach(c=>(c.vak||[]).forEach(e=>{const w=(c.woningen||[]).find(x=>x.id==e.woning);r.push({c,e,w})}));return r}
+function vVak(){const m=monday(new Date());m.setDate(m.getDate()+vakOff*7);const ds=[];for(let i=0;i<14;i++){const d=new Date(m);d.setDate(d.getDate()+i);if(d.getDay()%6)ds.push(iso(d))}
+const all=allVak().filter(x=>!vakF||x.e.vak==vakF);const ps=[...new Set(all.map(x=>x.e.vak+'|'+x.e.naam))].sort();const oo={};all.forEach(x=>{if(x.e.ond)oo[x.e.vak+'|'+x.e.naam]=ondN(x.e.ond)});
+let h=`<div class="wrap band"><div class="tt"><h1>Planning per vakman</h1><div class="row"><select id="vakF" style="width:auto"><option value="">Alle vakmannen</option>${VAK.map(v=>`<option ${v==vakF?'selected':''}>${v}</option>`).join('')}</select><button class="btn sm" data-act="vw" data-d="-2">← Eerder</button><button class="btn sm" data-act="vw" data-d="0">Deze week</button><button class="btn sm" data-act="vw" data-d="2">Later →</button></div></div>`;
+if(!ps.length)return h+`<p class="note">Geen vakmannen ingepland in deze periode. Je plant vakmannen in per cluster, onder "Planning vakmannen".</p></div>`;
+h+=`<div class="scroll"><table class="vt"><thead><tr><th>Vakman</th>${ds.map(d=>{const x=new Date(d+'T12:00');return`<th class="${d==today()?'td':''}">${DAG[x.getDay()]} ${fmt(d)}</th>`}).join('')}</tr></thead><tbody>`;
+ps.forEach(k=>{const[v,n]=k.split('|');h+=`<tr><td>${esc(n||'?')}<br><span class="meta">${esc(v)}${oo[k]?' · '+esc(oo[k]):''}</span></td>${ds.map(d=>`<td>${all.filter(x=>x.e.vak==v&&x.e.naam==n&&x.e.van<=d&&(x.e.tot||x.e.van)>=d).map(x=>`<a class="ent" href="#cluster-${esc(x.c.id)}">${esc(x.c.nr)}${x.w?' · '+esc(x.w.adres):''}${x.e.oms?'<br>'+esc(x.e.oms):''}</a>`).join('')}</td>`).join('')}</tr>`});
+return h+'</tbody></table></div></div>'}
+function vCluster(id){const c=C[id];if(!c)return`<div class="wrap band"><p class="note">${mode=='laden'?'Laden…':'Dit cluster bestaat niet (meer).'} <a href="#overzicht">Naar overzicht</a></p></div>`;
+const s=cStats(c),st=cStatus(c,s),R=Object.keys(rooms(c)),lm=(c.meldingen||[]).slice().sort((a,b)=>(b.datum+b.tijd).localeCompare(a.datum+a.tijd));
+const ws=(c.woningen||[]).slice().sort((a,b)=>String(a.adres).localeCompare(String(b.adres),'nl',{numeric:true}));
+const names=[...new Set(allVak().map(x=>x.e.naam).filter(Boolean))];
+let h=`<div class="wrap band"><div class="tt"><h1>Cluster ${esc(c.nr)} · ${esc(c.plaats)}</h1>${chip(st)}</div>
+${need1515(c)?`<div class="alarm"><b>Geen 15:15-melding</b> ontvangen vandaag van ${esc(c.voorman||'de voorman')}.</div>`:''}
+<div class="grid"><label>Plaats<input data-f="plaats" value="${esc(c.plaats)}"></label><label>Opdrachtgever / project<input data-f="project" value="${esc(c.project)}"></label><label>Voorman<input data-f="voorman" value="${esc(c.voorman)}"></label><label>Start<input type="date" data-f="start" value="${esc(c.start)}"></label><label>Einde<input type="date" data-f="eind" value="${esc(c.eind)}"></label></div>
+<div class="kpi"><div><b>${s.n}</b><span>woningen</span></div><div><b>${s.p}%</b><span>gereed</span></div><div><b>${s.kl}</b><span>woningen opgeleverd</span></div><div><b style="color:${s.ach?'var(--bad)':'inherit'}">${s.ach}</b><span>achter op planning</span></div><div><b>${lm[0]?fmt(lm[0].datum)+' '+esc(lm[0].tijd):'–'}</b><span>laatste 15:15-melding</span></div></div>${bar(s.p)}
+<section class="blk"><div class="tt"><h2>Woningen</h2><div class="row"><button class="btn pri sm" data-act="addw">+ Woning</button><label class="btn sm" style="display:inline-flex;align-items:center;color:var(--ink)">Importeer Excel/CSV<input type="file" id="imp" accept=".xlsx,.xls,.csv,.txt" hidden></label></div></div>
+${ws.length?`<table class="stack"><thead><tr><th>Adres</th><th>Planning</th><th>Ruimtes</th><th>Voortgang</th><th>Status</th></tr></thead><tbody>${ws.map(w=>{const sp=stepsOf(c,w);return`<tr class="click" data-w="${esc(w.id)}"><td><b>${esc(w.adres)}</b></td><td>${fmt(w.start)} – ${fmt(w.eind)}</td><td><div class="mini">${(w.ruimtes||[]).map(r=>`<span>${esc(r)} ${roomPct(c,w,r)}%</span>`).join('')}</div></td><td style="min-width:120px">${bar(sp.p)}<span class="meta">${sp.d}/${sp.t}</span></td><td>${chip(wStatus(c,w),1)}</td></tr>`}).join('')}</tbody></table>`:`<p class="note">Nog geen woningen. Voeg ze één voor één toe, importeer een Excel-lijst (kolom "adres", optioneel "start" en "eind"), of plak hieronder een lijst.</p>`}
+<details style="margin-top:12px"><summary>Lijst met adressen plakken</summary><form data-form="paste"><label>Eén adres per regel. Optioneel: adres ; startdatum ; einddatum (dd-mm-jjjj)<textarea name="t" placeholder="Voorbeeldstraat 1&#10;Voorbeeldstraat 3 ; 01-12-2026 ; 05-12-2026"></textarea></label><button class="btn sm pri" style="margin-top:8px">Toevoegen</button></form></details></section>
+<section class="blk"><h2>Planning vakmannen</h2>
+${(c.vak||[]).length?`<table class="stack"><thead><tr><th>Vakman</th><th>Naam</th><th>Onderaannemer</th><th>Werkzaamheden</th><th>Periode</th><th>Woning</th><th></th></tr></thead><tbody>${(c.vak||[]).slice().sort((a,b)=>a.van.localeCompare(b.van)).map(e=>{const w=ws.find(x=>x.id==e.woning);return`<tr><td>${esc(e.vak)}</td><td>${esc(e.naam)}</td><td>${esc(ondN(e.ond))}</td><td>${esc(e.oms)}</td><td>${fmt(e.van)}${e.tot&&e.tot!=e.van?' t/m '+fmt(e.tot):''}</td><td>${w?esc(w.adres):'Hele cluster'}</td><td><button class="btn sm del" data-act="delv" data-id="${esc(e.id)}">Verwijder</button></td></tr>`}).join('')}</tbody></table>`:'<p class="meta">Nog niemand ingepland.</p>'}
+<form data-form="vak" class="grid" style="margin-top:12px;align-items:end"><label>Vakman<select name="vak">${VAK.map(v=>`<option>${v}</option>`).join('')}</select></label><label>Naam<input name="naam" list="nm" required></label><label>Onderaannemer<select name="ond"><option value="">Eigen personeel</option>${Object.values(O).filter(o=>o.actief!==false).sort((a,b)=>String(a.naam).localeCompare(String(b.naam))).map(o=>`<option value="${esc(o.id)}">${esc(o.naam)}</option>`).join('')}</select></label><datalist id="nm">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist><label>Werkzaamheden<input name="oms" placeholder="Bijv. tegelwerk wanden badkamer"></label><label>Van<input type="date" name="van" required value="${today()}"></label><label>Tot en met<input type="date" name="tot"></label><label>Woning<select name="woning"><option value="">Hele cluster</option>${ws.map(w=>`<option value="${esc(w.id)}">${esc(w.adres)}</option>`).join('')}</select></label><button class="btn pri">Inplannen</button></form></section>
+<section class="blk"><div class="two"><div><h2>15:15-meldingen voorman</h2><form data-form="meld" class="grid" style="align-items:end"><label>Datum<input type="date" name="datum" value="${today()}"></label><label>Tijd<input type="time" name="tijd" value="${new Date().toTimeString().slice(0,5)}"></label><label>Status<select name="status"><option>Alles klaar volgens planning</option><option>Onderdeel niet klaar</option></select></label><label style="grid-column:1/-1">Toelichting<input name="tekst" placeholder="Bijv. tegelwerk nr. 12 morgen afronden"></label><button class="btn pri">Melding vastleggen</button></form>
+${lm.length?`<ul class="feed" style="margin-top:12px">${lm.slice(0,15).map(m=>`<li><span><b style="color:${m.status.startsWith('Onderdeel')?'var(--bad)':'var(--ok)'}">${esc(m.status)}</b>${m.tekst?'<br>'+esc(m.tekst):''}</span><time>${fmt(m.datum)} ${esc(m.tijd)}</time></li>`).join('')}</ul>`:''}</div>
+<div><h2>Knelpunten en notities</h2><textarea data-f="notities" rows="8" placeholder="Bijv. bewoner nr. 5 alleen bereikbaar na 10:00">${esc(c.notities)}</textarea></div></div></section>
+<section class="blk"><details><summary>Onderdelen instellen voor dit cluster</summary><form data-form="ruimtes"><label>Eén ruimte per regel, met de stappen na een dubbele punt, gescheiden door komma's. Een ruimte erbij zetten mag ook.<textarea name="t" rows="5">${esc(R.map(r=>r+': '+rooms(c)[r].join(', ')).join('\n'))}</textarea></label>
+<p class="meta">Standaard ruimtes voor nieuwe woningen:</p><div class="chk">${R.map(r=>`<label><input type="checkbox" name="std" value="${esc(r)}" ${(c.std||R).includes(r)?'checked':''}>${esc(r)}</label>`).join('')}</div><button class="btn sm pri" style="margin-top:10px">Opslaan</button></form></details>
+<div style="margin-top:20px"><button class="btn del" data-act="delc">Cluster verwijderen</button></div></section></div>`;
+return h}
+function vOnder(){const L=Object.values(O).sort((a,b)=>String(a.naam).localeCompare(String(b.naam),'nl'));const V=allVak();
+let h=`<div class="wrap band"><div class="tt"><h1>Onderaannemers</h1><button class="btn pri" data-act="newo">+ Onderaannemer</button></div>`;
+if(!L.length)return h+`<div class="empty"><h2>Nog geen onderaannemers</h2><p class="meta">Leg hier je vaste onderaannemers vast met contactpersoon en telefoonnummer. Daarna kies je ze bij het inplannen van vakmannen per cluster.</p><button class="btn pri" data-act="newo">+ Onderaannemer</button></div></div>`;
+const T=today();
+h+=`<table class="stack"><thead><tr><th>Bedrijf</th><th>Vak</th><th>Contactpersoon</th><th>Telefoon</th><th>E-mail</th><th>Ingepland</th><th></th></tr></thead><tbody>${L.map(o=>{const my=V.filter(x=>x.e.ond==o.id&&(x.e.tot||x.e.van)>=T);const cl=[...new Set(my.map(x=>x.c.nr))];
+return`<tr><td><b>${esc(o.naam)}</b>${o.actief===false?' <span class="chip c-gepland">Niet actief</span>':''}${o.notities?`<br><span class="meta">${esc(o.notities)}</span>`:''}</td><td>${esc(o.vak)}</td><td>${esc(o.contact)}</td><td style="white-space:nowrap">${o.tel?`<a href="tel:${esc(String(o.tel).replace(/[^0-9+]/g,''))}">${esc(o.tel)}</a>`:''}</td><td>${o.mail?`<a href="mailto:${esc(o.mail)}">${esc(o.mail)}</a>`:''}</td><td>${cl.length?cl.map(n=>`<span class="chip c-bezig">${esc(n)}</span>`).join(' '):'<span class="meta">–</span>'}</td><td><button class="btn sm" data-act="edito" data-id="${esc(o.id)}">Wijzig</button></td></tr>`}).join('')}</tbody></table>
+<p class="meta" style="margin-top:12px">"Ingepland" toont de clusters waar het bedrijf vandaag of later is ingepland.</p></div>`;return h}
+function mOnder(o){return`<div class="ovl" data-act="closeo"><div class="mod" role="dialog" aria-label="Onderaannemer"><h2>${o.id?esc(o.naam):'Nieuwe onderaannemer'}</h2><form data-form="ond" class="grid" style="align-items:end"><label>Bedrijfsnaam<input name="naam" required value="${esc(o.naam)}"></label><label>Vak<select name="vak">${[...VAK.slice(1),'Overig'].map(v=>`<option ${v==o.vak?'selected':''}>${v}</option>`).join('')}</select></label><label>Contactpersoon<input name="contact" value="${esc(o.contact)}"></label><label>Telefoon<input name="tel" type="tel" value="${esc(o.tel)}"></label><label>E-mail<input name="mail" type="email" value="${esc(o.mail)}"></label><label>KvK-nummer<input name="kvk" value="${esc(o.kvk)}"></label><label style="grid-column:1/-1">Notities<input name="notities" value="${esc(o.notities)}" placeholder="Bijv. alleen ma t/m do, eigen materiaal"></label><div class="chk" style="grid-column:1/-1"><label><input type="checkbox" name="actief" ${o.actief===false?'':'checked'}>Actief</label></div>
+<div class="row sp" style="grid-column:1/-1">${o.id?'<button type="button" class="btn del sm" data-act="delo">Verwijderen</button>':'<span></span>'}<div class="row"><button type="button" class="btn" data-act="closeo">Annuleren</button><button class="btn pri">Opslaan</button></div></div></form></div></div>`}
+function mWoning(c,w){const R=Object.keys(rooms(c));return`<div class="ovl" data-act="closew"><div class="mod" role="dialog" aria-label="Woning"><div class="row sp"><h2 style="margin:0">${esc(w.adres)}</h2><button class="btn sm" data-act="closew">Sluiten</button></div>
+<p>${chip(wStatus(c,w),1)} <span class="meta">${stepsOf(c,w).p}% gereed</span></p>
+<div class="grid"><label>Adres<input data-wf="adres" value="${esc(w.adres)}"></label><label>Start<input type="date" data-wf="start" value="${esc(w.start)}"></label><label>Einde<input type="date" data-wf="eind" value="${esc(w.eind)}"></label></div>
+<p class="meta" style="margin-top:14px">Ruimtes in deze woning</p><div class="chk">${R.map(r=>`<label><input type="checkbox" data-room="${esc(r)}" ${(w.ruimtes||[]).includes(r)?'checked':''}>${esc(r)}</label>`).join('')}</div>
+${(w.ruimtes||[]).filter(r=>rooms(c)[r]).map(r=>`<h3 style="margin-top:18px">${esc(r)} <span class="meta">${roomPct(c,w,r)}%</span></h3><div class="steps">${rooms(c)[r].map(s=>{const k=r+'|'+s,d=w.done&&w.done[k];return`<label><input type="checkbox" data-step="${esc(k)}" ${d?'checked':''}>${esc(s)}${d?`<small>${fmt(d)}</small>`:''}</label>`}).join('')}</div>`).join('')}
+<div class="row sp" style="margin-top:12px"><button class="btn del sm" data-act="delw">Woning verwijderen</button><button class="btn pri" data-act="closew">Klaar</button></div></div></div>`}
+function mNew(){return`<div class="ovl" data-act="closen"><div class="mod" role="dialog" aria-label="Nieuw cluster"><h2>Nieuw cluster</h2><form data-form="newc" class="grid" style="align-items:end"><label>Clusternummer<input name="nr" required placeholder="1703"></label><label>Plaats<input name="plaats" placeholder="Goirle"></label><label>Opdrachtgever / project<input name="project" placeholder="VDZ Leystromen"></label><label>Voorman<input name="voorman"></label><label>Start<input type="date" name="start"></label><label>Einde<input type="date" name="eind"></label><div class="row"><button type="button" class="btn" data-act="closen">Annuleren</button><button class="btn pri">Aanmaken</button></div></form></div></div>`}
+function render(){pendR=false;if(locked){$('#nav').innerHTML='';app.innerHTML=vLock();const f=app.querySelector('input[autofocus]');if(f)f.focus();return}const v=location.hash.slice(1)||'overzicht';nav(v);const sc=document.querySelector('.ovl')?.scrollTop||0;
+let h=v=='onderaannemers'?vOnder():v=='planning'?vPlanning():v=='vakmannen'?vVak():v.startsWith('cluster-')?vCluster(v.slice(8)):vOverzicht();
+const cid=v.startsWith('cluster-')?v.slice(8):null;if(openW&&cid&&C[cid]){const w=(C[cid].woningen||[]).find(x=>x.id==openW);if(w)h+=mWoning(C[cid],w);else openW=null}
+if(newOpen)h+=mNew();if(pendingRestore)h+=mRestore(pendingRestore);if(chpw)h+=mChpw();if(bkNeedPw)h+=mBkPw();if(openO&&v=='onderaannemers')h+=mOnder(openO=='nieuw'?{}:O[openO]||{});
+h+=`<footer class="wrap"><div class="bk"><div class="row"><button class="btn sm pri" data-act="backup">Back-up maken</button><label class="btn sm" style="display:inline-flex;align-items:center;color:var(--ink)">Back-up terugzetten<input type="file" id="restore" accept=".json,application/json" hidden></label><button class="btn sm" data-act="chpw">Wachtwoord wijzigen</button><button class="btn sm" data-act="lock">Vergrendelen</button></div><p class="meta" style="margin:8px 0 0">${lastBk()}</p></div>${{online:'Opgeslagen in de app; je kunt de link later delen met de voormannen.',lokaal:'De gegevens staan versleuteld en alleen op dit toestel. Maak regelmatig een back-up en bewaar die in OneDrive. De app vergrendelt na 5 minuten op de achtergrond.',traag:'De gegevens zijn nog niet bereikbaar; wat je ziet kan verouderd zijn.',fout:'Verbinding met de gegevens verbroken. Wijzigingen worden mogelijk niet opgeslagen.',laden:'Gegevens laden…'}[mode]}</footer>`;
+app.innerHTML=h;const o=document.querySelector('.ovl');if(o)o.scrollTop=sc}
+const cur=()=>{const v=location.hash.slice(1);return v.startsWith('cluster-')?C[v.slice(8)]:null};
+const dmy=s=>{s=String(s||'').trim();let m=s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);if(m)return`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;m=s.match(/^\d{4}-\d{2}-\d{2}/);return m?m[0]:''};
+const xd=v=>typeof v=='number'&&v>20000?iso(new Date(Math.round((v-25569)*864e5))):v instanceof Date?iso(v):dmy(v);
+function addW(c,list){c.woningen=c.woningen||[];const R=Object.keys(rooms(c));list.forEach(x=>{if(!x.adres)return;c.woningen.push({id:uid(),adres:String(x.adres).trim(),start:x.start||'',eind:x.eind||'',ruimtes:(c.std||R).slice(),done:{}})});save(c.id);render();toast(list.length+' woning(en) toegevoegd')}
+
+/* events */
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){location.hash=g.dataset.go;return}
+const tr=e.target.closest('tr[data-w]');if(tr){openW=tr.dataset.w;render();return}
+const a=e.target.closest('[data-act]');if(!a)return;const k=a.dataset.act,c=cur();
+if((k=='closew'||k=='closen'||k=='closeo'||k=='closer'||k=='closec'||k=='closeb')&&a.classList.contains('ovl')&&e.target!==a)return;
+if(k=='backup'){backup();return}if(k=='lock'){lock();return}if(k=='chpw'){lockErr='';chpw=true;render();return}if(k=='closec'){chpw=false;lockErr='';render();return}if(k=='closeb'){bkNeedPw=null;lockErr='';render();return}
+if(k=='wipe'){if(!a.dataset.sure){a.dataset.sure=1;a.textContent='Zeker weten? Alles op dit toestel gaat weg';return}try{['cp-enc','cp-data','cp-ond'].forEach(x=>localStorage.removeItem(x))}catch(x){}lockErr='';render();return}if(k=='closer'){pendingRestore=null;render();return}if(k=='dorestore'&&pendingRestore){C=pendingRestore.clusters||{};O=pendingRestore.onderaannemers||{};pendingRestore=null;persistNow();location.hash='overzicht';render();toast('Back-up teruggezet');return}
+if(k=='newo'){openO='nieuw';render()}else if(k=='edito'){openO=a.dataset.id;render()}else if(k=='closeo'){openO=null;render()}
+else if(k=='delo'){if(!a.dataset.sure){a.dataset.sure=1;a.textContent='Zeker? Klik nogmaals';return}const id=openO;delete O[id];openO=null;saveO(id);render()}
+else if(k=='newc'){newOpen=true;render()}else if(k=='closen'){newOpen=false;render()}else if(k=='closew'){openW=null;render()}
+else if(k=='seen'){seen=Date.now();try{localStorage.setItem('cp-seen',seen)}catch(x){}render()}
+else if(k=='wk'){weekOff=+a.dataset.d?weekOff+ +a.dataset.d:0;render()}else if(k=='vw'){vakOff=+a.dataset.d?vakOff+ +a.dataset.d:0;render()}
+else if(k=='exp'){const i=a.dataset.id;exp.has(i)?exp.delete(i):exp.add(i);render()}
+else if(k=='addw'&&c){const id=uid();c.woningen=c.woningen||[];c.woningen.push({id,adres:'Nieuwe woning',start:c.start||'',eind:'',ruimtes:(c.std||Object.keys(rooms(c))).slice(),done:{}});openW=id;save(c.id);render();setTimeout(()=>{const i=document.querySelector('[data-wf=adres]');if(i){i.focus();i.select()}},50)}
+else if(k=='delw'&&c){if(!a.dataset.sure){a.dataset.sure=1;a.textContent='Zeker weten? Klik nogmaals';return}c.woningen=c.woningen.filter(w=>w.id!=openW);openW=null;save(c.id);render()}
+else if(k=='delv'&&c){c.vak=(c.vak||[]).filter(x=>x.id!=a.dataset.id);save(c.id);render()}
+else if(k=='delc'&&c){if(!a.dataset.sure){a.dataset.sure=1;a.textContent='Zeker weten? Alle gegevens van dit cluster gaan weg';return}const id=c.id;delete C[id];save(id);location.hash='overzicht'}});
+document.addEventListener('input',e=>{if(e.target.id=='zoek'){q=e.target.value;filterCards()}});
+document.addEventListener('keydown',e=>{if(e.target.id=='zoek'&&e.key=='Enter'){const v=[...document.querySelectorAll('.card[data-s]')].filter(x=>!x.hidden);if(v.length==1)location.hash=v[0].dataset.go;else{const t=q.trim().toLowerCase(),ex=v.find(x=>x.dataset.nr==t);if(ex)location.hash=ex.dataset.go}return}
+if(e.key=='Escape'&&(openW||newOpen||openO)){openW=null;newOpen=false;openO=null;render()}});
+document.addEventListener('change',e=>{const t=e.target,c=cur();
+if(t.id=='restore'){const f=t.files[0];if(f)restore(f);t.value='';return}
+if(t.id=='vakF'){vakF=t.value;render();return}
+if(t.id=='imp'&&c){const f=t.files[0];if(f)imp(c,f);return}
+if(!c)return;const w=openW&&(c.woningen||[]).find(x=>x.id==openW);
+if(t.dataset.f){c[t.dataset.f]=t.value;save(c.id);if(t.type=='date')req();return}
+if(w&&t.dataset.wf){w[t.dataset.wf]=t.dataset.wf=='adres'?(t.value.trim()||w.adres):t.value;save(c.id);req();return}
+if(w&&t.dataset.room){const r=t.dataset.room;w.ruimtes=w.ruimtes||[];if(t.checked){if(!w.ruimtes.includes(r))w.ruimtes.push(r)}else w.ruimtes=w.ruimtes.filter(x=>x!=r);save(c.id);render();return}
+if(w&&t.dataset.step){const k=t.dataset.step;w.done=w.done||{};if(t.checked){w.done[k]=today();c.gereed=[{t:Date.now(),adres:w.adres,ond:k.replace('|',' – ')},...(c.gereed||[])].slice(0,40);const sp=stepsOf(c,w);toast(sp.p==100?w.adres+' is helemaal gereed':k.replace('|',' – ')+' gereed')}else delete w.done[k];save(c.id);render()}});
+document.addEventListener('submit',e=>{const f=e.target.closest('form[data-form]');if(!f)return;e.preventDefault();const k=f.dataset.form,d=Object.fromEntries(new FormData(f)),c=cur();
+if(k=='unlock'||k=='setpw'||k=='chpw'||k=='bkpw'){lockForm(k,d);return}
+if(k=='newc'){let id=String(d.nr).trim().replace(/[^A-Za-z0-9-]/g,'');if(!id){toast('Vul een clusternummer in');return}let b=id,i=2;while(C[id])id=b+'-'+i++;C[id]={id,nr:String(d.nr).trim(),plaats:d.plaats,project:d.project,voorman:d.voorman,start:d.start,eind:d.eind,ruimtes:JSON.parse(JSON.stringify(DEF)),std:['Badkamer','Toilet'],woningen:[],vak:[],meldingen:[],gereed:[],notities:''};newOpen=false;save(id);location.hash='cluster-'+id;render();return}
+if(k=='ond'){const id=openO&&openO!='nieuw'?openO:uid();O[id]={id,naam:d.naam.trim(),vak:d.vak,contact:d.contact.trim(),tel:d.tel.trim(),mail:d.mail.trim(),kvk:d.kvk.trim(),notities:d.notities.trim(),actief:!!d.actief};openO=null;saveO(id);render();toast('Onderaannemer opgeslagen');return}
+if(!c)return;
+if(k=='paste'){addW(c,String(d.t||'').split('\n').map(l=>l.split(';').map(x=>x.trim())).filter(p=>p[0]).map(p=>({adres:p[0],start:dmy(p[1]),eind:dmy(p[2])})))}
+else if(k=='vak'){c.vak=c.vak||[];c.vak.push({id:uid(),vak:d.vak,naam:d.naam.trim(),van:d.van,tot:d.tot&&d.tot>=d.van?d.tot:d.van,woning:d.woning,ond:d.ond||'',oms:(d.oms||'').trim()});save(c.id);render();toast('Ingepland')}
+else if(k=='meld'){c.meldingen=[{id:uid(),datum:d.datum||today(),tijd:d.tijd||'',status:d.status,tekst:d.tekst.trim()},...(c.meldingen||[])].slice(0,200);save(c.id);render();toast('Melding vastgelegd')}
+else if(k=='ruimtes'){const r={};String(d.t).split('\n').forEach(l=>{const[n,...s]=l.split(':');const nm=n.trim();if(nm)r[nm]=s.join(':').split(',').map(x=>x.trim()).filter(Boolean)});if(!Object.keys(r).length){toast('Geen ruimtes gevonden');return}c.ruimtes=r;c.std=new FormData(f).getAll('std').filter(x=>r[x]);save(c.id);render();toast('Onderdelen opgeslagen')}});
+async function lockForm(k,d){if(!crypto||!crypto.subtle){lockErr='Versleuteling werkt alleen via https (de GitHub-link).';render();return}
+if(k=='unlock'){busyLock=true;lockErr='';render();try{const o=JSON.parse(localStorage.getItem('cp-enc'));const s=ub(o.salt),key=await deriveKey(d.pw,s);const x=await decWith(key,o);KEY=key;SALT=s;C=x.C||{};O=x.O||{};locked=false;mode='lokaal'}catch(e){lockErr='Onjuist wachtwoord.'}busyLock=false;render();return}
+if(k=='setpw'||k=='chpw'){if(d.pw1.length<6){lockErr='Kies minimaal 6 tekens.';render();return}if(d.pw1!==d.pw2){lockErr='De wachtwoorden zijn niet gelijk.';render();return}
+if(k=='chpw'){try{const o=JSON.parse(localStorage.getItem('cp-enc'));await decWith(await deriveKey(d.old,ub(o.salt)),o)}catch(e){lockErr='Huidig wachtwoord is onjuist.';render();return}}
+busyLock=true;render();const s=crypto.getRandomValues(new Uint8Array(16));const key=await deriveKey(d.pw1,s);
+if(k=='setpw'){try{C=JSON.parse(localStorage.getItem('cp-data')||'{}');O=JSON.parse(localStorage.getItem('cp-ond')||'{}')}catch(e){C={};O={}}}
+KEY=key;SALT=s;await persistNow();try{localStorage.removeItem('cp-data');localStorage.removeItem('cp-ond')}catch(e){}busyLock=false;lockErr='';locked=false;chpw=false;mode='lokaal';render();toast(k=='chpw'?'Wachtwoord gewijzigd':'Wachtwoord ingesteld');return}
+if(k=='bkpw'){try{const b=bkNeedPw;const x=await decWith(await deriveKey(d.pw,ub(b.enc.salt)),b.enc);pendingRestore={datum:b.datum,clusters:x.clusters||{},onderaannemers:x.onderaannemers||{}};bkNeedPw=null;lockErr=''}catch(e){lockErr='Onjuist wachtwoord voor deze back-up.'}render()}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){hiddenAt=Date.now();if(KEY)persistNow()}else if(!locked&&hiddenAt&&Date.now()-hiddenAt>5*60*1000)lock()});
+function imp(c,f){const rd=new FileReader();const csv=/\.(csv|txt)$/i.test(f.name);
+rd.onload=()=>{try{let rows;if(!csv&&window.XLSX){const wb=XLSX.read(new Uint8Array(rd.result),{type:'array',cellDates:true});rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true})}else if(csv){const tx=new TextDecoder().decode(rd.result);const sep=tx.includes(';')?';':',';rows=tx.split(/\r?\n/).map(l=>l.split(sep).map(x=>x.replace(/^"|"$/g,'').trim()))}else{toast('Excel-lezer niet geladen; sla op als CSV');return}
+let hi=rows.findIndex(r=>r.some(x=>/adres|straat/i.test(String(x))));let ai=0,si=-1,ei=-1,hn=-1;
+if(hi>=0){const H=rows[hi].map(x=>String(x||'').toLowerCase());ai=H.findIndex(x=>/adres|straat/.test(x));hn=H.findIndex(x=>/huisn|^nr|nummer/.test(x)&&!/cluster/.test(x));si=H.findIndex(x=>/start|begin|^van/.test(x));ei=H.findIndex(x=>/eind|gereed|oplever|^tot/.test(x))}
+const list=rows.slice(hi+1).filter(r=>r&&r[ai]!=null&&String(r[ai]).trim()).map(r=>({adres:String(r[ai]).trim()+(hn>=0&&hn!=ai&&r[hn]!=null?' '+r[hn]:''),start:si>=0?xd(r[si]):'',eind:ei>=0?xd(r[ei]):''}));
+if(!list.length){toast('Geen adressen gevonden in het bestand');return}addW(c,list)}catch(x){toast('Bestand kon niet gelezen worden')}};rd.readAsArrayBuffer(f)}
+
+window.addEventListener('hashchange',()=>{openW=null;newOpen=false;openO=null;render();scrollTo(0,0)});
+let sig='';setInterval(()=>{const s=Object.values(C).filter(need1515).map(c=>c.id).join()+today();if(s!=sig){sig=s;req()}},30000);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+render();
+(async()=>{db=null;
+if(!db){mode='lokaal';locked=true;render();return}
+const tm=setTimeout(()=>{mode='traag';req()},10000);
+db.collection('clusters').onSnapshot(s=>{if(!s.metadata.fromCache){clearTimeout(tm);mode='online'}else if(mode=='laden')mode='online';const n={};s.docs.forEach(d=>{if(d.exists)n[d.id]=JSON.parse(JSON.stringify(d.data()))});C=n;req()},err=>{clearTimeout(tm);mode='fout';req()});
+db.collection('onderaannemers').onSnapshot(s=>{const n={};s.docs.forEach(d=>{if(d.exists)n[d.id]=JSON.parse(JSON.stringify(d.data()))});O=n;req()},()=>{})})();
+}
+</script>
+</body></html>
